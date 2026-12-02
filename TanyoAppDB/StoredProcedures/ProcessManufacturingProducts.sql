@@ -1,4 +1,4 @@
-﻿CREATE   PROCEDURE [dbo].[ProcessManufacturingProducts] (
+CREATE   PROCEDURE [dbo].[ProcessManufacturingProducts] (
 	@OrderId BIGINT
 	,@TenantId INT
 	,@UserId INT
@@ -350,17 +350,22 @@ BEGIN
 
 	END TRY
 
-BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
+	BEGIN CATCH
 
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
 
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
+		--SET @Status = 0
+
+		--SET @Message = 'Your order could not be Processed.';
+
+
+		--IF @Error IS NULL
+		--BEGIN
+		--	SET @Error = ERROR_MESSAGE();
+		--END
+
 		THROW;
-	END CATCH
+		
+	END CATCH;
 
 END;
 

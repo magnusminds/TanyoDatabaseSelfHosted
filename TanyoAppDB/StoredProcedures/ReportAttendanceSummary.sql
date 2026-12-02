@@ -1,4 +1,4 @@
-﻿/*
+/*
 	EXEC [dbo].[ReportAttendanceSummary]
 		@UserID = 3243
 		,@StartDate = '2024-05-01'
@@ -22,8 +22,6 @@ BEGIN
 
 	SET NOCOUNT ON;
 
-
-	BEGIN TRY
 	WITH ListDates(AllDates) AS 
 	(   
 		SELECT @StartDate AS DATE
@@ -83,19 +81,6 @@ BEGIN
 	ORDER BY [UserName]
 	OFFSET(@PageIndex - 1) * @PageSize ROWS
 	FETCH NEXT @PageSize ROWS ONLY;
-
-	END TRY
-
-	BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH
 END
 
 GO

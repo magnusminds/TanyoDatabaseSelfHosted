@@ -1,4 +1,4 @@
-﻿CREATE   PROC [dbo].[DeletePOProducts]
+CREATE   PROC [dbo].[DeletePOProducts]
 (
 	@POProductId BIGINT
 	,@TenantId BIGINT
@@ -42,18 +42,15 @@ BEGIN
 		COMMIT TRAN
 
 	END TRY
-BEGIN CATCH
-		IF @@TRANCOUNT > 0
-			ROLLBACK TRAN;
+	BEGIN CATCH
+		IF @@TRANCOUNT > 0 ROLLBACK TRAN
 
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
+		DECLARE @ErrorMsg NVARCHAR(4000) = ERROR_MESSAGE()
+		DECLARE @ErrorLine INT = ERROR_LINE()
+		DECLARE @ErrorSeverity INT = ERROR_SEVERITY()
+		DECLARE @ErrorState INT = ERROR_STATE()
 
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
+		RAISERROR('DeletePOProducts failed: %s (Line %d)', @ErrorSeverity, @ErrorState, @ErrorMsg, @ErrorLine)
 	END CATCH
 END
 

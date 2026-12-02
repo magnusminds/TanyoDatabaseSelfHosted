@@ -1,4 +1,4 @@
-﻿/*      
+/*      
  EXEC [dbo].[DeleteOrderSoft] @OrderId = 84,@TenantId = 2,@DeletedBy = 1    
 */
 CREATE PROCEDURE [dbo].[DeleteOrderSoft] (
@@ -259,7 +259,6 @@ BEGIN
 		SET OC.Status = 9
 		FROM dbo.OrderComments OC 
 		INNER JOIN #OrderList ORDL ON OC.OrderId = ORDL.OrderId
-		WHERE OC.Status <> 9;
 
 		UPDATE PTS
 		SET IsDeleted = 1
@@ -268,7 +267,6 @@ BEGIN
 			,UpdatedUTCDate = GETUTCDATE()
 		FROM dbo.Payments PTS
 		INNER JOIN #OrderList ORDL ON PTS.OrderId = ORDL.OrderId
-		WHERE PTS.IsDeleted = 0;
 
 		--DELETE 
 		--FROM OrderSetItemReceivables 
@@ -326,7 +324,6 @@ BEGIN
 			,UpdatedUTCDate = GETUTCDATE()
 		FROM dbo.OrderSetItems OSI
 		INNER JOIN #OrderList ORDL ON OSI.OrderId = ORDL.OrderId
-		WHERE OSI.IsDeleted = 0;
 
 		UPDATE OS
 		SET IsDeleted = 1
@@ -335,7 +332,6 @@ BEGIN
 			,UpdatedUTCDate = GETUTCDATE()
 		FROM dbo.OrderSets OS
 		INNER JOIN #OrderList ORDL ON OS.OrderId = ORDL.OrderId		
-		WHERE OS.IsDeleted = 0;
 
 		--DELETE SOH
 		--FROM dbo.StockOnHold SOH
@@ -348,7 +344,6 @@ BEGIN
 			,UpdatedUTCDate = GETUTCDATE()
 		FROM dbo.Orders ORD
 		INNER JOIN #OrderList ORDL ON ORD.OrderId = ORDL.OrderId
-		WHERE ORD.STATUS <> 9;
 
 		COMMIT TRAN delOrderDependentData
 
@@ -364,26 +359,21 @@ BEGIN
 			,@Error AS [Error]
 	END TRY
 
-BEGIN CATCH
+	BEGIN CATCH
 		IF @@TRANCOUNT > 0
 		BEGIN
 			ROLLBACK TRAN delOrderDependentData
 		END
-
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
 
 		SET @Status = 0;
 
 		SELECT @Message = 'Order dependent data not deleted';
 
 		SET @Error = NULL;
+
+		DECLARE @ErrorMsg VARCHAR(MAX)
+
+		SET @ErrorMsg = ERROR_MESSAGE()
 
 		SELECT @Status AS [Status]
 			,@Message AS [Message]

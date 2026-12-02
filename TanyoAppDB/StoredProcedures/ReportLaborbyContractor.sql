@@ -1,4 +1,4 @@
-﻿/*
+/*
 	EXEC [dbo].[ReportLaborbyContractor] 
 		@TenantId = 2
 		,@FromDate  = '2025-10-01'
@@ -164,16 +164,21 @@ BEGIN
 		FETCH NEXT @PageSize ROWS ONLY
 	END TRY
 
-BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
+	BEGIN CATCH
+		DECLARE @ErrorMessage NVARCHAR(4000)
+		DECLARE @ErrorSeverity INT
+		DECLARE @ErrorState INT
 
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
+		SELECT @ErrorMessage = ERROR_MESSAGE()
+			,@ErrorSeverity = ERROR_SEVERITY()
+			,@ErrorState = ERROR_STATE()
 
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH
+		RAISERROR (
+				@ErrorMessage
+				,@ErrorSeverity
+				,@ErrorState
+				)
+	END CATCH;
 END
 
 GO

@@ -1,4 +1,4 @@
-﻿/*
+/*
 EXEC [AutoCreatePurchaseOrder]
 	@POProductId = 20320
 	,@TenantId = 125
@@ -340,18 +340,9 @@ BEGIN
 		SET @ReturnPOProductId = @POProductId;
 	END TRY
 
-BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-
+	BEGIN CATCH
 		SET @Status = 0;
-		SET @Message = @ErrorMsg;
+		SET @Message = ERROR_MESSAGE();
 		SET @OrderID = @ReturnOrderID;
 		SET @ReturnPOProductId = @POProductId;
 	END CATCH

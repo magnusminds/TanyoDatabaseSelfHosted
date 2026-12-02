@@ -1,11 +1,9 @@
-﻿CREATE   PROCEDURE [dbo].[HFJob_GetReadyToDeliverData]
+CREATE   PROCEDURE [dbo].[HFJob_GetReadyToDeliverData]
 WITH ENCRYPTION
 AS
 BEGIN
 	SET NOCOUNT ON;
 
-
-	BEGIN TRY
 	IF OBJECT_ID('tempdb..#ProductSubjectType') IS NOT NULL
 		DROP TABLE #ProductSubjectType
 
@@ -145,19 +143,6 @@ BEGIN
 			AND CAST(DeliveryDate AS DATE) = @Yesterday
 			)
 	ORDER BY TentativeDeliveryDate DESC;
-
-	END TRY
-
-	BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH
 END;
 
 GO

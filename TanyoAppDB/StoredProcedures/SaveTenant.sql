@@ -1208,18 +1208,6 @@ BEGIN
 			
 			SELECT @RoleId
 				,'permission'
-				,'Permissions.App.Order.MaterialReceive'
-			
-			UNION ALL
-
-			SELECT @RoleId
-				,'permission'
-				,'Permissions.General.Order.MaterialReceive'
-
-			UNION ALL
-			
-			SELECT @RoleId
-				,'permission'
 				,'Permissions.App.Order.ExchangeOrderGstType'
 			
 			UNION ALL
@@ -5572,6 +5560,15 @@ tions or need assistance, don''t hesitate to reach out to us at <b>support@tanyo
 
 			INSERT INTO OrderStatus
 			VALUES (
+				4
+				,@TenantId
+				,'Pending'
+				,'Pending'
+				,'OrderSetItem'
+				)
+
+			INSERT INTO OrderStatus
+			VALUES (
 				0
 				,@TenantId
 				,'Pending'
@@ -5781,6 +5778,23 @@ tions or need assistance, don''t hesitate to reach out to us at <b>support@tanyo
 				)
 			VALUES (
 				'Dealer'
+				,0
+				,@UserId
+				,@Date
+				,@DateUTC
+				,@TenantId
+				)
+
+			INSERT INTO TagType (
+				TagTypeName
+				,IsDeleted
+				,CreatedBy
+				,CreatedDate
+				,CreatedUTCDate
+				,TenantId
+				)
+			VALUES (
+				'Lead'
 				,0
 				,@UserId
 				,@Date

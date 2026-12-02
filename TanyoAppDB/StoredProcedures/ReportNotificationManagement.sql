@@ -1,4 +1,4 @@
-﻿-- =============================================
+-- =============================================
 -- Author		: MagnusMinds
 -- Create date	: 06-09-2023
 -- Description	: Report - Notifications Management
@@ -195,15 +195,21 @@ BEGIN
 		FETCH NEXT @PageSize ROWS ONLY;
 	END TRY
 
-BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
+	BEGIN CATCH
 
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
+		DECLARE @ErrorMessage NVARCHAR(4000)
+		DECLARE @ErrorSeverity INT
+		DECLARE @ErrorState INT
 
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
+		SELECT @ErrorMessage = ERROR_MESSAGE()
+			,@ErrorSeverity = ERROR_SEVERITY()
+			,@ErrorState = ERROR_STATE()
+
+		RAISERROR (
+				@ErrorMessage
+				,@ErrorSeverity
+				,@ErrorState
+				)
 	END CATCH
 END
 

@@ -113,16 +113,10 @@ BEGIN
   FETCH NEXT @PageSize ROWS ONLY  
  END TRY  
   
-BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH  
+ BEGIN CATCH  
+  DECLARE @ErrorMessage NVARCHAR(4000)  
+  DECLARE @ErrorSeverity INT  
+ END CATCH  
 END
 
 GO

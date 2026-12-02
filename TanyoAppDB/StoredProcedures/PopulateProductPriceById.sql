@@ -188,6 +188,13 @@ BEGIN
 				,@CreatedBy = @UserId
 				,@CreatedDate = @DtNowOffset
 				,@CreatedUTCDate = @DtNowUTC;
+
+			EXEC [dbo].[SaveAuditLog] 
+				@TenantId = @TenantId
+				,@TableName = 'Product'
+				,@TableKeys = @ProductId
+				,@UserId = @UserId
+				,@AuditedColumns = 'CostPrice';
 		END
 
 		IF ISNULL(@OldRetailerPrice, 0) <> ISNULL(@RetailerPrice, 0)

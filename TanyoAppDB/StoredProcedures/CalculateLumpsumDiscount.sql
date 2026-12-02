@@ -1,4 +1,4 @@
-﻿/*
+/*
 
 	EXEC CalculateLumpsumDiscount
 		@OrderId = 41503
@@ -17,8 +17,6 @@ AS
 BEGIN
 	SET NOCOUNT ON;
 
-
-	BEGIN TRY
 	DROP TABLE
 
 	IF EXISTS #OrderItems;
@@ -145,19 +143,6 @@ BEGIN
 			END AS STATUS
 	FROM #OrderItems
 	ORDER BY OrderSetItemId;
-
-	END TRY
-
-	BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH
 END
 
 GO

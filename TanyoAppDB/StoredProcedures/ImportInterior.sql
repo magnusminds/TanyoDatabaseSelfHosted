@@ -1,4 +1,4 @@
-﻿CREATE PROCEDURE [dbo].[ImportInterior] (
+CREATE PROCEDURE [dbo].[ImportInterior] (
 	@WrkCustomerID BIGINT
 	,@UserId INT
 	,@TotalRecords INT
@@ -364,23 +364,14 @@ BEGIN
 		COMMIT;
 	END TRY
 
-BEGIN CATCH
+	BEGIN CATCH
 		IF @@TRANCOUNT > 0
 			ROLLBACK;
-
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
 
 		SELECT NULL AS CustomerId
 			,@TenantId AS TenantId
 			,NULL AS TenantLogo 
-			,@ErrorMsg AS ErrorMessage;
+			,ERROR_MESSAGE() AS ErrorMessage;
 	END CATCH
 END
 

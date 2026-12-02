@@ -1,4 +1,4 @@
-﻿/*
+/*
     EXEC [dbo].[DeleteOrderSet_V2]
         @OrderSetId = 35,
         @DeletedBy = 1,
@@ -93,22 +93,17 @@ BEGIN
 		COMMIT TRANSACTION DeleteOrderSetV2
 	END TRY
 
-BEGIN CATCH
+	BEGIN CATCH
 		IF XACT_State() > 0
-			ROLLBACK TRANSACTION;
-
-		DECLARE @ObjectName VARCHAR(500);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
+			ROLLBACK TRANSACTION
 
 		IF @ResultMessage IS NULL
 			OR @ResultMessage = ''
 		BEGIN
-			SET @ResultMessage = 'Error in DeleteOrderSet_V2: ' + @ErrorMsg;
+			DECLARE @ErrorMessage VARCHAR(MAX);
+
+			SET @ErrorMessage = ERROR_MESSAGE();
+			SET @ResultMessage = 'Error in DeleteOrderSet_V2: ' + @ErrorMessage;
 		END
 	END CATCH
 END

@@ -1,4 +1,4 @@
-﻿
+
 /*  
  EXEC [dbo].[ReportLeaveApplication]  
   @TenantId = 1  
@@ -29,8 +29,6 @@ AS
 BEGIN
 	SET NOCOUNT ON;
 
-
-	BEGIN TRY
 	SELECT la.UserID
 		,au.FirstName + ' ' + au.LastName AS UserName
 		,au.PhoneNumber AS PhoneNumber
@@ -142,19 +140,6 @@ BEGIN
 			END DESC OFFSET(@PageIndex - 1) * @PageSize ROWS
 
 	FETCH NEXT @PageSize ROWS ONLY;
-
-	END TRY
-
-	BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH
 END
 
 GO

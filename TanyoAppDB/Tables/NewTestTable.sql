@@ -1,9 +1,0 @@
-CREATE TABLE dbo.NewTestTable
-(
-    Id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-    Name NVARCHAR(300) NOT NULL,
-    Description NVARCHAR(500) NULL,
-    IsActive BIT NOT NULL DEFAULT (1),
-    CreatedDate DATETIME2 NOT NULL DEFAULT (GETDATE()),
-    [POProductItemId] BIGINT NULL,
-);

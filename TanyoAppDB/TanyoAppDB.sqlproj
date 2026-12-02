@@ -23,6 +23,8 @@
     <Build Include="Security\HangFire.sql" />
     <Build Remove="Views\UT_VW_ValidateInverntoryLogData.sql" />
     <Build Remove="Views\vw_DuplicateDeliveryRowCounts.sql" />
+    <Build Remove="PostDeployment\MasterData\**\*.sql" />
+    <None Include="PostDeployment\MasterData\**\*.sql" />
   </ItemGroup>
   <ItemGroup>
     <SqlCmdVariable Include="TanyoLogs">
@@ -34,7 +36,7 @@
       <Value>$(SqlCmdVar__2)</Value>
       <DefaultValue>__REQUIRED_DATABASE_MAIL_PASSWORD__</DefaultValue>
     </SqlCmdVariable>
-    <PostDeploy Include="PostDeployment\SQLAgentJobs.sql" />
+    <PostDeploy Include="PostDeployment\Script.PostDeployment.sql" />
   </ItemGroup>
   <Target Name="BeforeBuild">
     <Delete Files="$(BaseIntermediateOutputPath)\project.assets.json" />

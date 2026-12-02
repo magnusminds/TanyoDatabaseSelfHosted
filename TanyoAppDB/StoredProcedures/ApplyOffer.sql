@@ -1,4 +1,4 @@
-﻿/*
+/*
 exec ApplyOffer
 	@OfferId = 134
 	,@ProductIds = '52277,52278,52283,62297,62326'
@@ -255,18 +255,13 @@ BEGIN
 END TRY
 
 BEGIN CATCH
-		IF @@TRANCOUNT > 0
-			ROLLBACK;
 
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
+	IF @@TRANCOUNT >0 
+		ROLLBACK;
 
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
+	THROW;
 
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-	END CATCH
+END CATCH
 
 END
 

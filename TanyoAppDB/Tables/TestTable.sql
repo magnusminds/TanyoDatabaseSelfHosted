@@ -1,0 +1,7 @@
+CREATE TABLE dbo.TestTable (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    TestName NVARCHAR(100) NOT NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedDate DATETIME DEFAULT GETDATE()
+);
+GO

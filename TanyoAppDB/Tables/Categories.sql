@@ -24,6 +24,7 @@ CREATE TABLE [dbo].[Categories] (
     [IsFabric]                    BIT                                                 CONSTRAINT [DF_Categories_IsFabric] DEFAULT ((0)) NOT NULL,
     [ParentCategoryId]            BIGINT                                              NULL,
     [CoverImage]                  VARCHAR (MAX)                                       NULL,
+    [IsInHouseManufacturing]      BIT                                                 DEFAULT ((0)) NOT NULL,
     PRIMARY KEY CLUSTERED ([CategoryId] ASC) WITH (FILLFACTOR = 80)
 );
 

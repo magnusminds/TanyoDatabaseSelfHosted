@@ -1,0 +1,47 @@
+-- TEMPLATE - copy to <TableName>.sql, replace every <placeholder>, then register it in Script.MasterData.sql.
+-- Do not register this file itself.
+--
+-- Target:   dbo.<TableName>
+-- Key:      <PrimaryKeyColumn>  (identity; ids are kept so foreign keys stay valid)
+--
+-- Behaviour on every publish:
+--   Insert  : row listed here but missing in the database  -> inserted with the listed id
+--   Update  : row exists and a listed value differs         -> updated
+--   Delete  : row in the database but not listed here       -> soft-deleted (IsDeleted = 1), never removed
+--
+-- To soft-delete a row, remove it from the list. To bring it back, add it again (IsDeleted is reset to 0).
+-- Use a table-specific WHEN NOT MATCHED BY SOURCE scope if the table holds rows that must not be touched
+-- (for example per-tenant rows) - see the note at the bottom.
+
+SET IDENTITY_INSERT dbo.<TableName> ON;
+
+MERGE dbo.<TableName> AS t
+USING (VALUES
+    -- (<PrimaryKeyColumn>, <Column1>, <Column2>, IsDeleted)
+    (1, N'<value>', N'<value>', 0),
+    (2, N'<value>', N'<value>', 0)
+) AS s (<PrimaryKeyColumn>, <Column1>, <Column2>, IsDeleted)
+    ON t.<PrimaryKeyColumn> = s.<PrimaryKeyColumn>
+
+WHEN MATCHED AND (
+        ISNULL(t.<Column1>, N'') <> ISNULL(s.<Column1>, N'')
+     OR ISNULL(t.<Column2>, N'') <> ISNULL(s.<Column2>, N'')
+     OR t.IsDeleted <> s.IsDeleted)
+THEN UPDATE SET
+        t.<Column1>      = s.<Column1>,
+        t.<Column2>      = s.<Column2>,
+        t.IsDeleted      = s.IsDeleted,
+        t.UpdatedBy      = 1,                      -- system user
+        t.UpdatedDate    = SYSDATETIMEOFFSET(),
+        t.UpdatedUTCDate = GETUTCDATE()
+
+WHEN NOT MATCHED BY TARGET
+THEN INSERT (<PrimaryKeyColumn>, <Column1>, <Column2>, IsDeleted, CreatedBy)
+     VALUES (s.<PrimaryKeyColumn>, s.<Column1>, s.<Column2>, s.IsDeleted, 1)
+
+;
+
+SET IDENTITY_INSERT dbo.<TableName> OFF;
+
+-- Deletes: set IsDeleted = 1 on the row in the VALUES list. Rows missing from the list are never removed.
+-- Tables without an IsDeleted column: insert/update only (drop the IsDeleted column from the list).

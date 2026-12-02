@@ -1,4 +1,4 @@
-﻿
+
 /*  
     EXEC [dbo].[DeleteOrder]  
         @OrderId = '84',  
@@ -60,7 +60,7 @@ BEGIN
    ,ORD.Status  
   INTO #OrderList  
   FROM dbo.Orders ORD  
-  INNER JOIN #DelOrder DORD ON DORD.OrderId = ORD.OrderId;
+  INNER JOIN #DelOrder DORD ON DORD.OrderId = ORD.OrderId;  
   
   SELECT @OrderCount = COUNT(1)  
   FROM #OrderList;  
@@ -153,8 +153,7 @@ BEGIN
    UPDATE OC  
    SET OC.Status = 9  
    FROM dbo.OrderComments OC  
-   WHERE OC.OrderId = @IncOrderId
-     AND OC.Status <> 9;  
+   WHERE OC.OrderId = @IncOrderId;  
   
    /*----------------------------------------------------------  
                 Mark Payments as deleted  
@@ -165,8 +164,7 @@ BEGIN
     ,PTS.UpdatedDate = GETDATE()  
     ,PTS.UpdatedUTCDate = GETUTCDATE()  
    FROM dbo.Payments PTS  
-   WHERE PTS.OrderId = @IncOrderId
-     AND PTS.IsDeleted = 0;  
+   WHERE PTS.OrderId = @IncOrderId;  
   
    /*----------------------------------------------------------  
                 Mark Order as deleted  
@@ -177,8 +175,7 @@ BEGIN
     ,ORD.UpdatedDate = GETDATE()  
     ,ORD.UpdatedUTCDate = GETUTCDATE()  
    FROM dbo.Orders ORD  
-   WHERE ORD.OrderId = @IncOrderId
-     AND ORD.Status <> 9;  
+   WHERE ORD.OrderId = @IncOrderId;  
   
    /*----------------------------------------------------------  
                 Next Order  
@@ -196,22 +193,19 @@ BEGIN
   COMMIT TRANSACTION DeleteOrderV2;  
  END TRY  
   
-BEGIN CATCH
-		IF XACT_State() > 0
-			ROLLBACK TRANSACTION;
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-
-		IF @ResultMessage IS NULL
-			OR @ResultMessage = ''
-		BEGIN
-			SET @ResultMessage = 'Error in DeleteOrder_V2: ' + @ErrorMsg;
-		END
-	END CATCH  
+ BEGIN CATCH  
+  IF XACT_State() > 0  
+   ROLLBACK TRANSACTION  
+  
+  IF @ResultMessage IS NULL  
+   OR @ResultMessage = ''  
+  BEGIN  
+   DECLARE @ErrorMessage VARCHAR(MAX);  
+  
+   SET @ErrorMessage = ERROR_MESSAGE();  
+   SET @ResultMessage = 'Error in DeleteOrder_V2: ' + @ErrorMessage;  
+  END  
+ END CATCH  
 END
 
 GO

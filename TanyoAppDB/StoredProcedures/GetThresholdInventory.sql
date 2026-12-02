@@ -1,4 +1,4 @@
-﻿-- =============================================
+-- =============================================
 -- Author		: MagnusMinds - JenilV
 -- Ref			: TAN-963, TAN-1008, TAN-1009
 -- Create date	: 2023-Sep-12
@@ -60,16 +60,7 @@ BEGIN
 			,@Error AS [Error]
 	END TRY
 
-BEGIN CATCH
-		DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX);
-
-		SET @ObjectName = OBJECT_NAME(@@PROCID);
-		SET @ErrorMsg = ERROR_MESSAGE();
-
-		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg;
-
+	BEGIN CATCH
 		SET @Status = 0;
 
 		IF @Message IS NULL
@@ -79,7 +70,7 @@ BEGIN CATCH
 
 		IF @Error IS NULL
 		BEGIN
-			SELECT @Error = @ErrorMsg;
+			SELECT @Error = ERROR_MESSAGE();
 		END
 
 		SELECT @Status AS [Status]
