@@ -1,4 +1,4 @@
-/*    
+﻿/*    
 	EXEC [dbo].[DeleteOrderSetItems_V2]
 		@OrderSetItemId = 757
 		,@DeletedBy = 4279
@@ -15,6 +15,7 @@ WITH ENCRYPTION
 AS
 BEGIN
 	SET NOCOUNT ON;
+	SET XACT_ABORT ON;
 
 	DECLARE @Status BIT
 		,@Message VARCHAR(200)
@@ -250,7 +251,8 @@ BEGIN
 	END TRY
 
 	BEGIN CATCH
-		IF XACT_State() > 0
+		-- Always close the transaction, even when it is doomed (XACT_STATE() = -1).
+		IF @@TRANCOUNT > 0
 			ROLLBACK TRANSACTION
 
 		IF @ResultMessage IS NULL

@@ -1,4 +1,4 @@
-/*    
+﻿/*    
 	EXEC [dbo].[ReportProductInventoryVSOrders]
 		@InventoryType = 3
 		,@TenantId = 2
@@ -29,7 +29,8 @@ CREATE PROCEDURE [dbo].[ReportProductInventoryVSOrders] (
 WITH ENCRYPTION
 AS
 BEGIN
-	SET NOCOUNT ON;
+	BEGIN TRY
+		SET NOCOUNT ON;
 
 	IF @InventoryType = 0
 	BEGIN
@@ -101,6 +102,18 @@ BEGIN
 							THEN os.Quantity
 						ELSE 0
 						END), 0) AS Manufacturing
+			,ISNULL(SUM(CASE 
+						WHEN os.ItemStatus = 4
+							AND o.STATUS > 2
+							AND o.STATUS NOT IN (
+								8
+								,9
+								)
+							AND os.IsDeleted != 1
+							AND os.SubjectTypeId = @ProductSubjectTypeId
+							THEN os.Quantity
+						ELSE 0
+						END), 0) AS Pending
 			,ISNULL(SUM(CASE 
 						WHEN os.ItemStatus = 2
 							AND o.STATUS > 2
@@ -342,6 +355,38 @@ BEGIN
 									END), 0)
 				END ASC
 			,CASE 
+				WHEN @SortBy = 'Pending'
+					AND @SortOrder = 'DESC'
+					THEN ISNULL(SUM(CASE 
+									WHEN os.ItemStatus = 4
+										AND o.STATUS > 2
+										AND os.IsDeleted != 1
+										AND o.STATUS NOT IN (
+											8
+											,9
+											)
+										AND os.SubjectTypeId = @ProductSubjectTypeId
+										THEN os.Quantity
+									ELSE 0
+									END), 0)
+				END DESC
+			,CASE 
+				WHEN @SortBy = 'Pending'
+					AND @SortOrder = 'ASC'
+					THEN ISNULL(SUM(CASE 
+									WHEN os.ItemStatus = 4
+										AND o.STATUS > 2
+										AND os.IsDeleted != 1
+										AND o.STATUS NOT IN (
+											8
+											,9
+											)
+										AND os.SubjectTypeId = @ProductSubjectTypeId
+										THEN os.Quantity
+									ELSE 0
+									END), 0)
+				END ASC
+			,CASE 
 				WHEN @SortBy = 'ReadyToDelivered'
 					AND @SortOrder = 'DESC'
 					THEN ISNULL(SUM(CASE 
@@ -482,6 +527,14 @@ BEGIN
 							THEN os.Quantity
 						ELSE 0
 						END), 0) AS Manufacturing
+			,ISNULL(SUM(CASE 
+						WHEN os.ItemStatus = 4
+							AND o.STATUS > 2
+							AND os.IsDeleted != 1
+							AND os.SubjectTypeId = @ProductSubjectTypeId
+							THEN os.Quantity
+						ELSE 0
+						END), 0) AS Pending
 			,ISNULL(SUM(CASE 
 						WHEN os.ItemStatus = 2
 							AND o.STATUS > 2
@@ -626,6 +679,30 @@ BEGIN
 									END), 0)
 				END ASC
 			,CASE 
+				WHEN @SortBy = 'Pending'
+					AND @SortOrder = 'DESC'
+					THEN ISNULL(SUM(CASE 
+									WHEN os.ItemStatus = 4
+										AND o.STATUS > 2
+										AND os.IsDeleted != 1
+										AND os.SubjectTypeId = @ProductSubjectTypeId
+										THEN os.Quantity
+									ELSE 0
+									END), 0)
+				END DESC
+			,CASE 
+				WHEN @SortBy = 'Pending'
+					AND @SortOrder = 'ASC'
+					THEN ISNULL(SUM(CASE 
+									WHEN os.ItemStatus = 4
+										AND o.STATUS > 2
+										AND os.IsDeleted != 1
+										AND os.SubjectTypeId = @ProductSubjectTypeId
+										THEN os.Quantity
+									ELSE 0
+									END), 0)
+				END ASC
+			,CASE 
 				WHEN @SortBy = 'ReadyToDelivered'
 					AND @SortOrder = 'DESC'
 					THEN ISNULL(SUM(CASE 
@@ -746,6 +823,18 @@ BEGIN
 							THEN os.Quantity
 						ELSE 0
 						END), 0) AS Manufacturing
+			,ISNULL(SUM(CASE 
+						WHEN os.ItemStatus = 4
+							AND o.STATUS > 2
+							AND o.STATUS NOT IN (
+								8
+								,9
+								)
+							AND os.IsDeleted != 1
+							AND os.SubjectTypeId = @FabricSubjectTypeId
+							THEN os.Quantity
+						ELSE 0
+						END), 0) AS Pending
 			,ISNULL(SUM(CASE 
 						WHEN os.ItemStatus = 2
 							AND o.STATUS > 2
@@ -972,6 +1061,38 @@ BEGIN
 									END), 0)
 				END ASC
 			,CASE 
+				WHEN @SortBy = 'Pending'
+					AND @SortOrder = 'DESC'
+					THEN ISNULL(SUM(CASE 
+									WHEN os.ItemStatus = 4
+										AND o.STATUS > 2
+										AND os.IsDeleted != 1
+										AND o.STATUS NOT IN (
+											8
+											,9
+											)
+										AND os.SubjectTypeId = @FabricSubjectTypeId
+										THEN os.Quantity
+									ELSE 0
+									END), 0)
+				END DESC
+			,CASE 
+				WHEN @SortBy = 'Pending'
+					AND @SortOrder = 'ASC'
+					THEN ISNULL(SUM(CASE 
+									WHEN os.ItemStatus = 4
+										AND o.STATUS > 2
+										AND os.IsDeleted != 1
+										AND o.STATUS NOT IN (
+											8
+											,9
+											)
+										AND os.SubjectTypeId = @FabricSubjectTypeId
+										THEN os.Quantity
+									ELSE 0
+									END), 0)
+				END ASC
+			,CASE 
 				WHEN @SortBy = 'ReadyToDelivered'
 					AND @SortOrder = 'DESC'
 					THEN ISNULL(SUM(CASE 
@@ -1072,6 +1193,20 @@ BEGIN
 
 		FETCH NEXT @PageSize ROWS ONLY;
 	END
+
+	END TRY
+
+	BEGIN CATCH
+		DECLARE @ObjectName VARCHAR(500)
+			,@ErrorMsg VARCHAR(MAX);
+
+		SET @ObjectName = OBJECT_NAME(@@PROCID);
+		SET @ErrorMsg = ERROR_MESSAGE();
+
+		EXEC dbo.SaveDBErrorLog @ObjectName = @ObjectName
+			,@ErrorMsg = @ErrorMsg;
+		THROW;
+	END CATCH
 END
 
 GO

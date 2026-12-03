@@ -35,6 +35,8 @@ CREATE TABLE [dbo].[TenantConfigurations] (
     [ShowDimensionUnitOnOrderDocument]    BIT                CONSTRAINT [DF_TenantConfigurations_ShowDimensionUnitOnOrderDocument] DEFAULT ((0)) NOT NULL,
     [AllowManualCostPriceForManufacturing]    BIT                CONSTRAINT [DF_TenantConfigurations_AllowManualCostPriceForManufacturing] DEFAULT ((0)) NOT NULL,
     [FollowUpLeadsAutoReminderTimes]    BIT                CONSTRAINT [DF_TenantConfigurations_FollowUpLeadsAutoReminderTimes] DEFAULT ((0)) NOT NULL,
+    [FollowUpOrdersAutoReminderTimes]    BIT                CONSTRAINT [DF_TenantConfigurations_FollowUpOrdersAutoReminderTimes] DEFAULT ((0)) NOT NULL,
+    [FollowUpPOAutoReminderTimes]    BIT                CONSTRAINT [DF_TenantConfigurations_FollowUpPOAutoReminderTimes] DEFAULT ((0)) NOT NULL,
     PRIMARY KEY CLUSTERED ([TenantConfigurationID] ASC)
 );
 

@@ -1,4 +1,3 @@
-
 /*
 EXEC GetStockTransferReport
     @TenantId = 2
@@ -14,7 +13,7 @@ EXEC GetStockTransferReport
     ,@SortBy = 'TransferDate'
     ,@SortOrder = 'DESC'
 */
-CREATE   PROCEDURE [dbo].[GetStockTransferReport]
+CREATE OR ALTER PROCEDURE [dbo].[GetStockTransferReport]
 (
     @TenantId BIGINT
     ,@UserId BIGINT
@@ -32,108 +31,180 @@ CREATE   PROCEDURE [dbo].[GetStockTransferReport]
 WITH ENCRYPTION
 AS
 BEGIN
-    SET NOCOUNT ON;
     BEGIN TRY
-    DECLARE @Offset INT = (@PageIndex - 1) * @PageSize;
+        SET NOCOUNT ON;
 
-    SELECT
-        STL.StockTransferId
-        ,FORMAT(STL.CreatedDate, 'dd/MM/yyyy hh:mm tt') AS TransferDate
-        ,P.ProductId
-        ,P.ProductTitle
-        ,P.ModelNo
-        ,P.CoverImage AS ProductImage
-        ,FW.Id AS FromWarehouseId
-        ,FW.Name AS FromWarehouseName
-        ,TW.Id AS ToWarehouseId
-        ,TW.Name AS ToWarehouseName
-        ,CAST(STL.Quantity AS DECIMAL(18,2)) AS QuantityTransferred
-        ,STL.CreatedBy
-        ,CONCAT(ISNULL(U.FirstName,''), ' ', ISNULL(U.LastName,'') ) AS TransferredByUser
-        ,COUNT(*) OVER() AS TotalCount
-    FROM StockTransferLog STL WITH (NOLOCK)
-    INNER JOIN Products P WITH (NOLOCK)
-        ON STL.ProductId = P.ProductId
-    LEFT JOIN Warehouse FW WITH (NOLOCK)
-        ON STL.FromWarehouseId = FW.Id
-    LEFT JOIN Warehouse TW WITH (NOLOCK)
-        ON STL.ToWarehouseId = TW.Id
-    LEFT JOIN AspNetUsers U WITH (NOLOCK)
-        ON STL.CreatedBy = U.UserId
-    WHERE
-        STL.TenantId = @TenantId
-        -- Product Title
-        AND (
-            @ProductTitle IS NULL
-            OR P.ProductTitle LIKE '%' + @ProductTitle + '%'
+        DECLARE @Offset INT = (@PageIndex - 1) * @PageSize;
+        DECLARE @TransferToDateExclusive DATE = CASE
+            WHEN @TransferToDate IS NULL THEN NULL
+            ELSE DATEADD(DAY, 1, @TransferToDate)
+        END;
+
+        ;WITH Combined AS (
+            -- OLD: StockTransferLog (one row per product transfer)
+            SELECT
+                STL.StockTransferId
+                ,STL.CreatedDate AS SortDate
+                ,P.ProductId
+                ,P.ProductTitle
+                ,P.ModelNo
+                ,P.CoverImage AS ProductImage
+                ,FW.Id AS FromWarehouseId
+                ,FW.Name AS FromWarehouseName
+                ,TW.Id AS ToWarehouseId
+                ,TW.Name AS ToWarehouseName
+                ,CAST(STL.Quantity AS DECIMAL(18, 2)) AS QuantityTransferred
+                ,STL.CreatedBy
+                ,CONCAT(ISNULL(U.FirstName, ''), ' ', ISNULL(U.LastName, '')) AS TransferredByUser
+            FROM dbo.StockTransferLog STL WITH (NOLOCK)
+            INNER JOIN dbo.Products P WITH (NOLOCK)
+                ON STL.ProductId = P.ProductId
+            LEFT JOIN dbo.Warehouse FW WITH (NOLOCK)
+                ON STL.FromWarehouseId = FW.Id
+            LEFT JOIN dbo.Warehouse TW WITH (NOLOCK)
+                ON STL.ToWarehouseId = TW.Id
+            LEFT JOIN dbo.AspNetUsers U WITH (NOLOCK)
+                ON STL.CreatedBy = U.UserId
+            WHERE STL.TenantId = @TenantId
+                AND (
+                    @ProductTitle IS NULL
+                    OR P.ProductTitle LIKE '%' + @ProductTitle + '%'
+                )
+                AND (
+                    @ModelNo IS NULL
+                    OR P.ModelNo LIKE '%' + @ModelNo + '%'
+                )
+                AND (
+                    @FromWarehouseId IS NULL
+                    OR STL.FromWarehouseId = @FromWarehouseId
+                )
+                AND (
+                    @ToWarehouseId IS NULL
+                    OR STL.ToWarehouseId = @ToWarehouseId
+                )
+                AND (
+                    @TransferFromDate IS NULL
+                    OR STL.CreatedDate >= @TransferFromDate
+                )
+                AND (
+                    @TransferToDateExclusive IS NULL
+                    OR STL.CreatedDate < @TransferToDateExclusive
+                )
+
+            UNION ALL
+
+            -- NEW: StockTransfer + StockTransferDetail (InTransit / Delivered only)
+            SELECT
+                ST.StockTransferId
+                -- TransferDate is DATE-only; fall back to CreatedDate when null
+                ,COALESCE(CAST(ST.TransferDate AS DATETIMEOFFSET), ST.CreatedDate) AS SortDate
+                ,P.ProductId
+                ,P.ProductTitle
+                ,P.ModelNo
+                ,P.CoverImage AS ProductImage
+                ,FW.Id AS FromWarehouseId
+                ,FW.Name AS FromWarehouseName
+                ,TW.Id AS ToWarehouseId
+                ,TW.Name AS ToWarehouseName
+                ,CAST(STD.TransferQuantity AS DECIMAL(18, 2)) AS QuantityTransferred
+                ,ST.CreatedBy
+                ,CONCAT(ISNULL(U.FirstName, ''), ' ', ISNULL(U.LastName, '')) AS TransferredByUser
+            FROM dbo.StockTransfer ST WITH (NOLOCK)
+            INNER JOIN dbo.StockTransferDetail STD WITH (NOLOCK)
+                ON STD.StockTransferId = ST.StockTransferId
+                AND STD.IsDeleted = 0
+            INNER JOIN dbo.Products P WITH (NOLOCK)
+                ON STD.ProductId = P.ProductId
+            LEFT JOIN dbo.Warehouse FW WITH (NOLOCK)
+                ON ST.FromWarehouseId = FW.Id
+            LEFT JOIN dbo.Warehouse TW WITH (NOLOCK)
+                ON ST.ToWarehouseId = TW.Id
+            LEFT JOIN dbo.AspNetUsers U WITH (NOLOCK)
+                ON ST.CreatedBy = U.UserId
+            WHERE ST.TenantId = @TenantId
+                AND ST.IsDeleted = 0
+                AND ST.StockTransferStatus IN (1, 2) -- InTransit, Delivered
+                AND (
+                    @ProductTitle IS NULL
+                    OR P.ProductTitle LIKE '%' + @ProductTitle + '%'
+                )
+                AND (
+                    @ModelNo IS NULL
+                    OR P.ModelNo LIKE '%' + @ModelNo + '%'
+                )
+                AND (
+                    @FromWarehouseId IS NULL
+                    OR ST.FromWarehouseId = @FromWarehouseId
+                )
+                AND (
+                    @ToWarehouseId IS NULL
+                    OR ST.ToWarehouseId = @ToWarehouseId
+                )
+                AND (
+                    @TransferFromDate IS NULL
+                    OR COALESCE(ST.TransferDate, CAST(ST.CreatedDate AS DATE)) >= @TransferFromDate
+                )
+                AND (
+                    @TransferToDateExclusive IS NULL
+                    OR COALESCE(ST.TransferDate, CAST(ST.CreatedDate AS DATE)) < @TransferToDateExclusive
+                )
         )
-        -- Model No
-        AND (
-            @ModelNo IS NULL
-            OR P.ModelNo LIKE '%' + @ModelNo + '%'
-        )
-        -- From Warehouse
-        AND (
-            @FromWarehouseId IS NULL
-            OR STL.FromWarehouseId = @FromWarehouseId
-        )
-        -- To Warehouse
-        AND (
-            @ToWarehouseId IS NULL
-            OR STL.ToWarehouseId = @ToWarehouseId
-        )
-        -- Transfer From Date
-        AND (
-            @TransferFromDate IS NULL
-            OR CONVERT(DATE, STL.CreatedDate) >= @TransferFromDate
-        )
-        -- Transfer To Date
-        AND (
-            @TransferToDate IS NULL
-            OR CONVERT(DATE, STL.CreatedDate) <= @TransferToDate
-        )
-        
-    ORDER BY
+        SELECT
+            Combined.StockTransferId
+            ,Combined.SortDate AS TransferDate
+            ,Combined.ProductId
+            ,Combined.ProductTitle
+            ,Combined.ModelNo
+            ,Combined.ProductImage
+            ,Combined.FromWarehouseId
+            ,Combined.FromWarehouseName
+            ,Combined.ToWarehouseId
+            ,Combined.ToWarehouseName
+            ,Combined.QuantityTransferred
+            ,Combined.CreatedBy
+            ,Combined.TransferredByUser
+            ,COUNT(*) OVER() AS TotalCount
+        FROM Combined
+        ORDER BY
+            CASE WHEN @SortBy = 'TransferDate' AND @SortOrder = 'ASC' THEN Combined.SortDate END ASC,
+            CASE WHEN @SortBy = 'TransferDate' AND @SortOrder = 'DESC' THEN Combined.SortDate END DESC,
 
-        CASE WHEN @SortBy = 'TransferDate' AND @SortOrder = 'ASC' THEN STL.CreatedDate END ASC,
-        CASE WHEN @SortBy = 'TransferDate' AND @SortOrder = 'DESC' THEN STL.CreatedDate END DESC,
+            CASE WHEN @SortBy = 'ProductTitle' AND @SortOrder = 'ASC' THEN Combined.ProductTitle END ASC,
+            CASE WHEN @SortBy = 'ProductTitle' AND @SortOrder = 'DESC' THEN Combined.ProductTitle END DESC,
 
-        CASE WHEN @SortBy = 'ProductTitle' AND @SortOrder = 'ASC' THEN P.ProductTitle END ASC,
-        CASE WHEN @SortBy = 'ProductTitle' AND @SortOrder = 'DESC' THEN P.ProductTitle END DESC,
+            CASE WHEN @SortBy = 'ModelNo' AND @SortOrder = 'ASC' THEN Combined.ModelNo END ASC,
+            CASE WHEN @SortBy = 'ModelNo' AND @SortOrder = 'DESC' THEN Combined.ModelNo END DESC,
 
-        CASE WHEN @SortBy = 'ModelNo' AND @SortOrder = 'ASC' THEN P.ModelNo END ASC,
-        CASE WHEN @SortBy = 'ModelNo' AND @SortOrder = 'DESC' THEN P.ModelNo END DESC,
+            CASE WHEN @SortBy = 'QuantityTransferred' AND @SortOrder = 'ASC' THEN Combined.QuantityTransferred END ASC,
+            CASE WHEN @SortBy = 'QuantityTransferred' AND @SortOrder = 'DESC' THEN Combined.QuantityTransferred END DESC,
 
-        CASE WHEN @SortBy = 'QuantityTransferred' AND @SortOrder = 'ASC' THEN STL.Quantity END ASC,
-        CASE WHEN @SortBy = 'QuantityTransferred' AND @SortOrder = 'DESC' THEN STL.Quantity END DESC,
+            CASE WHEN @SortBy = 'FromWarehouseName' AND @SortOrder = 'ASC' THEN Combined.FromWarehouseName END ASC,
+            CASE WHEN @SortBy = 'FromWarehouseName' AND @SortOrder = 'DESC' THEN Combined.FromWarehouseName END DESC,
 
-        CASE WHEN @SortBy = 'FromWarehouseName' AND @SortOrder = 'ASC' THEN FW.Name END ASC,
-        CASE WHEN @SortBy = 'FromWarehouseName' AND @SortOrder = 'DESC' THEN FW.Name END DESC,
+            CASE WHEN @SortBy = 'ToWarehouseName' AND @SortOrder = 'ASC' THEN Combined.ToWarehouseName END ASC,
+            CASE WHEN @SortBy = 'ToWarehouseName' AND @SortOrder = 'DESC' THEN Combined.ToWarehouseName END DESC,
 
-        CASE WHEN @SortBy = 'ToWarehouseName' AND @SortOrder = 'ASC' THEN TW.Name END ASC,
-        CASE WHEN @SortBy = 'ToWarehouseName' AND @SortOrder = 'DESC' THEN TW.Name END DESC,
+            CASE WHEN @SortBy = 'TransferredByUser' AND @SortOrder = 'ASC' THEN Combined.TransferredByUser END ASC,
+            CASE WHEN @SortBy = 'TransferredByUser' AND @SortOrder = 'DESC' THEN Combined.TransferredByUser END DESC,
 
-        CASE WHEN @SortBy = 'TransferredByUser' AND @SortOrder = 'ASC' THEN CONCAT(ISNULL(U.FirstName,''), ' ', ISNULL(U.LastName,'') ) END ASC,
-        CASE WHEN @SortBy = 'TransferredByUser' AND @SortOrder = 'DESC' THEN CONCAT(ISNULL(U.FirstName,''), ' ', ISNULL(U.LastName,'') ) END DESC,
-
-        -- Default Sorting
-        STL.CreatedDate DESC
-
-    OFFSET @Offset ROWS
-    FETCH NEXT @PageSize ROWS ONLY;
+            Combined.SortDate DESC
+            ,Combined.StockTransferId DESC
+        OFFSET @Offset ROWS
+        FETCH NEXT @PageSize ROWS ONLY;
     END TRY
     BEGIN CATCH
+        -- No ROLLBACK / no TRAN: this SP is read-only.
         DECLARE @ObjectName VARCHAR(500)
-			,@ErrorMsg VARCHAR(MAX)
+            ,@ErrorMsg VARCHAR(MAX)
 
-		SET @ObjectName = OBJECT_NAME(@@PROCID)
-		SET @ErrorMsg = ERROR_MESSAGE()
+        SET @ObjectName = OBJECT_NAME(@@PROCID);
+        SET @ErrorMsg = ERROR_MESSAGE();
 
-		EXEC dbo.SaveDBErrorLog
-			@ObjectName = @ObjectName
-			,@ErrorMsg = @ErrorMsg
+        EXEC dbo.SaveDBErrorLog
+            @ObjectName = @ObjectName
+            ,@ErrorMsg = @ErrorMsg;
+
+        THROW;
     END CATCH
 END
-
 GO
-
