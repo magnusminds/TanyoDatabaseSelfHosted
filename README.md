@@ -30,6 +30,10 @@ The `magnusminds/TanyoDatabseSelfHosted` repository pulls this repository every 
 
 The `Deploy dev database` GitHub Actions workflow publishes both DACPACs to the dev server only when started manually. Configure the `DEV_DB_PASSWORD` secret in the repository's `dev` environment before running it. The database server and username are defined in the workflow; the password is never stored in the repository.
 
+## Generate database SQL differences
+
+Run the `Generate database SQL differences` workflow manually from the Actions page on `main`, and enter the branch name to compare. It creates a downloadable `database-differences.sql` artifact containing changed `.sql` files across the `TanyoAppDB` and `TanyoLogsDB` projects, comparing the branch directly with `main`. SQL under project `Security` folders is excluded because those files are not built by the projects. SQL Agent job owner, server, notification operator, and execution identity settings are excluded; credential values are redacted, and changes only to those values do not produce a SQL section. Deleted SQL Agent jobs receive guarded delete statements, while other deleted SQL files are flagged for review rather than automatically dropped. Review the output and configure it for the target environment before execution.
+
 ## Security
 
 Instance-level login scripts and passwords are intentionally not stored in this repository. Create logins through the deployment environment or a secure secret-management process, then deploy the database users and roles separately.

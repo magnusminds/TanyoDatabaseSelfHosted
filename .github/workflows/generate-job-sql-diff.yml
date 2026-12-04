@@ -1,0 +1,39 @@
+name: Generate database SQL differences
+
+on:
+  workflow_dispatch:
+    inputs:
+      compare_branch:
+        description: Branch to compare with main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main and branch history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Generate SQL file
+        env:
+          COMPARE_BRANCH: ${{ inputs.compare_branch }}
+        run: >-
+          python3 .github/scripts/generate_job_diff.py
+          --base origin/main
+          --compare-branch "$COMPARE_BRANCH"
+          --output database-differences.sql
+
+      - name: Upload SQL file
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-sql-differences
+          path: database-differences.sql
+          if-no-files-found: error
+          retention-days: 7
