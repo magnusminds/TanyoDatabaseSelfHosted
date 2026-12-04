@@ -2,10 +2,12 @@ import unittest
 from unittest.mock import patch
 
 from generate_job_diff import (
+    build_summary,
     changed_sql_files,
     delete_job_sql,
     is_database_sql_path,
     is_job_path,
+    line_changes,
     normalize,
     normalize_source,
     portable_job_sql,
@@ -15,6 +17,26 @@ from generate_job_diff import (
 
 
 class GenerateJobDiffTests(unittest.TestCase):
+    def test_line_change_counts_ignore_context_lines(self):
+        self.assertEqual(line_changes("one\ntwo\n", "one\nthree\nfour\n"), (2, 1))
+
+    def test_summary_reports_change_counts_and_filtered_files(self):
+        summary = build_summary(
+            "main",
+            "feature",
+            [
+                ("Added", "new.sql", 2, 0),
+                ("Modified", "changed.sql", 3, 1),
+                ("Deleted", "removed.sql", None, None),
+            ],
+            1,
+        )
+
+        self.assertIn("| SQL files changed | 3 |", summary)
+        self.assertIn("| Local-only changes filtered | 1 |", summary)
+        self.assertIn("| Sanitized lines added | 5 |", summary)
+        self.assertIn("| Deleted | `removed.sql` | - | - |", summary)
+
     def test_local_metadata_does_not_create_job_diff(self):
         source = (
             "DECLARE @ServerName sysname; "

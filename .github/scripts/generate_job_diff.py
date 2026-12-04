@@ -2,6 +2,7 @@
 """Generate SQL source changes for a selected branch compared with main."""
 
 import argparse
+import difflib
 import re
 import subprocess
 from pathlib import Path
@@ -112,6 +113,60 @@ def normalize_sql(sql: str) -> str:
     return "".join(parts).strip()
 
 
+def line_changes(before: str, after: str) -> tuple[int, int]:
+    diff = difflib.ndiff(before.splitlines(), after.splitlines())
+    added = sum(line.startswith("+ ") for line in diff)
+    diff = difflib.ndiff(before.splitlines(), after.splitlines())
+    removed = sum(line.startswith("- ") for line in diff)
+    return added, removed
+
+
+def build_summary(
+    from_branch: str,
+    to_branch: str,
+    changes: list[tuple[str, str, int | None, int | None]],
+    ignored_count: int,
+) -> str:
+    counts = {
+        status: sum(change[0] == status for change in changes)
+        for status in ("Added", "Modified", "Deleted")
+    }
+    added_lines = sum(change[2] or 0 for change in changes)
+    removed_lines = sum(change[3] or 0 for change in changes)
+    rows = [
+        "## Database SQL comparison",
+        "",
+        f"**From:** `{from_branch}`  ",
+        f"**To:** `{to_branch}`",
+        "",
+        "| Metric | Count |",
+        "| --- | ---: |",
+        f"| SQL files changed | {len(changes)} |",
+        f"| Added | {counts['Added']} |",
+        f"| Modified | {counts['Modified']} |",
+        f"| Deleted | {counts['Deleted']} |",
+        f"| Local-only changes filtered | {ignored_count} |",
+        f"| Sanitized lines added | {added_lines} |",
+        f"| Sanitized lines removed | {removed_lines} |",
+        "",
+        "### Changed files",
+        "",
+        "| Status | File | Lines added | Lines removed |",
+        "| --- | --- | ---: | ---: |",
+    ]
+    if changes:
+        for status, path, added, removed in changes:
+            escaped_path = path.replace("|", "\\|")
+            rows.append(
+                f"| {status} | `{escaped_path}` | "
+                f"{added if added is not None else '-'} | "
+                f"{removed if removed is not None else '-'} |"
+            )
+    else:
+        rows.append("| None | No SQL differences after filtering | 0 | 0 |")
+    return "\n".join(rows) + "\n"
+
+
 def is_database_sql_path(path: str) -> bool:
     normalized = path.replace("\\", "/")
     parts = normalized.split("/")
@@ -181,10 +236,17 @@ def resolve_branch(branch: str) -> str:
         raise ValueError(f"Branch not found on origin: {branch}") from None
 
 
-def generate(from_branch: str, to_branch: str, output_path: Path) -> int:
+def generate(
+    from_branch: str,
+    to_branch: str,
+    output_path: Path,
+    summary_path: Path | None = None,
+) -> int:
     base = resolve_branch(from_branch)
     compare = resolve_branch(to_branch)
     sections = []
+    summary_changes = []
+    ignored_count = 0
     for status, path in changed_sql_files(base, compare):
         if status == "D":
             previous_sql = read_file(base, path)
@@ -199,23 +261,31 @@ def generate(from_branch: str, to_branch: str, output_path: Path) -> int:
                     "-- Review whether its database object should be dropped; no DROP was generated.\n"
                 )
             sections.append(section)
+            summary_changes.append(("Deleted", path, None, None))
             continue
 
         branch_sql = read_file(compare, path)
+        base_sql = read_file(base, path) if status == "M" else ""
         if status == "M":
-            base_sql = read_file(base, path)
             if is_job_path(path):
                 unchanged = normalize(base_sql) == normalize(branch_sql)
             else:
                 unchanged = normalize_source(base_sql) == normalize_source(branch_sql)
             if unchanged:
+                ignored_count += 1
                 continue
         if is_job_path(path):
             title = f"SQL Agent job: {job_name(branch_sql, path)}"
             sql = portable_job_sql(branch_sql)
+            before_sql = portable_job_sql(base_sql) if status == "M" else ""
         else:
             title = f"Database SQL source: {path}"
             sql = redact_credentials(branch_sql)
+            before_sql = redact_credentials(base_sql) if status == "M" else ""
+        added_lines, removed_lines = line_changes(before_sql, sql)
+        summary_changes.append(
+            ("Added" if status == "A" else "Modified", path, added_lines, removed_lines)
+        )
         sections.append(f"-- {title}\n-- Source: {path}\n{sql.rstrip()}\nGO\n")
 
     header = (
@@ -230,6 +300,9 @@ def generate(from_branch: str, to_branch: str, output_path: Path) -> int:
         sections.append("-- No database SQL changes found.\n")
 
     output_path.write_text(header + "\n".join(sections), encoding="utf-8", newline="\n")
+    if summary_path:
+        with summary_path.open("a", encoding="utf-8", newline="\n") as summary_file:
+            summary_file.write(build_summary(from_branch, to_branch, summary_changes, ignored_count))
     return len(sections)
 
 
@@ -238,10 +311,11 @@ def main() -> None:
     parser.add_argument("--from-branch", required=True)
     parser.add_argument("--to-branch", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--summary", type=Path)
     args = parser.parse_args()
 
     try:
-        count = generate(args.from_branch, args.to_branch, args.output)
+        count = generate(args.from_branch, args.to_branch, args.output, args.summary)
     except (subprocess.CalledProcessError, ValueError) as error:
         detail = error.stderr.strip() if isinstance(error, subprocess.CalledProcessError) else str(error)
         raise SystemExit(f"Could not generate SQL Agent job differences: {detail}") from error
