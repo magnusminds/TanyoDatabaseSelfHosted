@@ -33,7 +33,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Generate SQL file
+      - name: Generate SQL and comparison reports
         env:
           FROM_BRANCH: ${{ inputs.from_branch }}
           TO_BRANCH: ${{ inputs.to_branch }}
@@ -43,11 +43,14 @@ jobs:
           --to-branch "$TO_BRANCH"
           --output database-differences.sql
           --summary "$GITHUB_STEP_SUMMARY"
+          --html-output database-differences.html
 
       - name: Upload SQL file
         uses: actions/upload-artifact@v4
         with:
           name: database-sql-differences
-          path: database-differences.sql
+          path: |
+            database-differences.sql
+            database-differences.html
           if-no-files-found: error
           retention-days: 7

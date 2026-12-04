@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from generate_job_diff import (
     build_summary,
+    build_html_report,
     changed_sql_files,
     delete_job_sql,
     is_database_sql_path,
@@ -12,11 +13,31 @@ from generate_job_diff import (
     normalize_source,
     portable_job_sql,
     redact_credentials,
+    render_side_by_side_diff,
     resolve_branch,
 )
 
 
 class GenerateJobDiffTests(unittest.TestCase):
+    def test_html_report_highlights_and_escapes_changed_lines(self):
+        diff = render_side_by_side_diff("SELECT 1;\n", "SELECT <2>;\n")
+
+        self.assertIn('class="changed"', diff)
+        self.assertIn("SELECT &lt;2&gt;;", diff)
+
+    def test_html_report_shows_branch_versions_side_by_side(self):
+        report = build_html_report(
+            "main",
+            "feature",
+            [("Modified", "Example.sql", 1, 1, "SELECT 1;", "SELECT 2;")],
+        )
+
+        self.assertIn("From <strong>main</strong> to <strong>feature</strong>", report)
+        self.assertIn("SELECT 1;", report)
+        self.assertIn("SELECT 2;", report)
+        self.assertIn("#e6ffec", report)
+        self.assertIn("#ffebe9", report)
+
     def test_line_change_counts_ignore_context_lines(self):
         self.assertEqual(line_changes("one\ntwo\n", "one\nthree\nfour\n"), (2, 1))
 
@@ -25,9 +46,9 @@ class GenerateJobDiffTests(unittest.TestCase):
             "main",
             "feature",
             [
-                ("Added", "new.sql", 2, 0),
-                ("Modified", "changed.sql", 3, 1),
-                ("Deleted", "removed.sql", None, None),
+                ("Added", "new.sql", 2, 0, "[File not present]", "SELECT 1;"),
+                ("Modified", "changed.sql", 3, 1, "SELECT 1;", "SELECT 2;"),
+                ("Deleted", "removed.sql", None, None, "SELECT 3;", "[Deleted]"),
             ],
             1,
         )
@@ -36,6 +57,9 @@ class GenerateJobDiffTests(unittest.TestCase):
         self.assertIn("| Local-only changes filtered | 1 |", summary)
         self.assertIn("| Sanitized lines added | 5 |", summary)
         self.assertIn("| Deleted | `removed.sql` | - | - |", summary)
+        self.assertIn("<th>From: main</th><th>To: feature</th>", summary)
+        self.assertIn("SELECT 1;", summary)
+        self.assertIn("SELECT 2;", summary)
 
     def test_local_metadata_does_not_create_job_diff(self):
         source = (
