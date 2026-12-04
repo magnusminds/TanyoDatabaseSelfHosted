@@ -20,6 +20,7 @@ CREATE PROCEDURE [dbo].[SaveTenant] (
 	,@GSTType BIT = 1
 	,@IsAutoManufacture BIT = 0
 	,@WebsiteURL VARCHAR(250) = NULL
+	,@TenantId INT = NULL -- optional: create the tenant with this exact id (self-host); NULL = identity
 	)
 WITH ENCRYPTION
 AS
@@ -29,7 +30,7 @@ BEGIN
 	BEGIN TRY
 		BEGIN TRAN SaveTenant
 
-		DECLARE @TenantId INT
+		DECLARE @TenantExists BIT = 0
 		DECLARE @UserId INT
 		DECLARE @AspNetUsersId NVARCHAR(450)
 		DECLARE @RoleId NVARCHAR(450)
@@ -49,16 +50,86 @@ BEGIN
 
 		SELECT @SystemRoleId = NEWID()
 
-		--IF NOT EXISTS (  
+		-- A tenant id that already exists is returned as-is: nothing is created twice,
+		-- so a retried self-host provisioning is safe.
+		IF @TenantId IS NOT NULL AND @TenantId > 0
+			AND EXISTS (SELECT 1 FROM dbo.Tenants WHERE TenantId = @TenantId)
+			SET @TenantExists = 1
+
+		--IF NOT EXISTS (
 		--  SELECT 1  
 		--  FROM Tenants  
 		--  WHERE TenantName = @TenantName  
 		--  )  
+		IF @TenantExists = 0
 		BEGIN
-			-- Tenants  
+			-- Tenants
 			EXEC dbo.GetReferalCode @ReferalCode = @ReferalCode OUT
 
-			--SELECT @ReferalCode   
+			--SELECT @ReferalCode
+			IF @TenantId IS NOT NULL AND @TenantId > 0
+			BEGIN
+				-- Explicit id (self-host): the tenant gets exactly this TenantId.
+				SET IDENTITY_INSERT dbo.Tenants ON;
+
+				INSERT INTO Tenants (
+					TenantId
+					,TenantName
+					,FirstName
+					,LastName
+					,EmailId
+					,PhoneNumber
+					,StreetAddress1
+					,StreetAddress2
+					,Landmark
+					,City
+					,[State]
+					,Pincode
+					,InquiryExpirationDays
+					,EnableEmailNotification
+					,EnableSMSNotification
+					,EnableWhatsappNotification
+					,GSTNo
+					,GSTType
+					,CreatedBy
+					,MasterOTP
+					,IsAutoManufacture
+					,AmountRoundMultiple
+					,InstallationCharges
+					,RecurringCharges
+					,TenantInfoId
+					,ReferalCode
+					)
+				SELECT @TenantId
+					,@TenantName
+					,@FirstName
+					,@LastName
+					,@EmailId
+					,@PhoneNumber
+					,@Address1
+					,@Address2
+					,@Landmark
+					,@City
+					,@State
+					,@Pincode
+					,10
+					,0
+					,0
+					,0
+					,@GSTNo
+					,@GSTType
+					,1
+					,RIGHT(CAST(CRYPT_GEN_RANDOM(8) AS INT), 4)
+					,@IsAutoManufacture
+					,0
+					,@InstallationCharges
+					,@RecurringCharges
+					,@OrganizationType
+					,@ReferalCode;
+
+				SET IDENTITY_INSERT dbo.Tenants OFF;
+			END
+			ELSE
 			INSERT INTO Tenants (
 				TenantName
 				,FirstName
@@ -112,7 +183,8 @@ BEGIN
 				,@OrganizationType
 				,@ReferalCode
 
-			SELECT @TenantId = SCOPE_IDENTITY()
+			IF @TenantId IS NULL OR @TenantId <= 0
+				SELECT @TenantId = SCOPE_IDENTITY()
 
 			PRINT 'Tenant Created Successfully'
 
