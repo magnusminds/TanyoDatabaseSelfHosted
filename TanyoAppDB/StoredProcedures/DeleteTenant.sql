@@ -31,7 +31,6 @@ BEGIN
 	DELETE FROM CustomerRemarks WHERE CustomerId IN (SELECT CustomerId FROM Customers WHERE TenantId = @TenantId)
 	DELETE FROM CustomerImages WHERE CustomerId IN (SELECT CustomerId FROM Customers WHERE TenantId = @TenantId)
 	DELETE FROM CustomerFamily WHERE CreatedBy IN (SELECT UserId FROM AspNetUsers WHERE UserId IN (SELECT UserId FROM UserTenantMapping WHERE TenantId = @TenantId))
-	DELETE FROM CustomerTypes WHERE CustomerTypeId IN (SELECT CustomerTypeId FROM Customers WHERE TenantId = @TenantId)
 	DELETE FROM Customers WHERE TenantId = @TenantId
 
 	-- Inquiries
@@ -212,7 +211,6 @@ BEGIN
 		DELETE FROM ProductWorkflows WHERE ProductID IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
 		DELETE FROM ProductCustomFields WHERE ProductID IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
 		DELETE FROM ProductOffers WHERE ProductID IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
-		DELETE FROM ProductPrices WHERE ProductId IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
 		DELETE FROM ProductSetItems WHERE ProductSetId IN (SELECT ProductSetId FROM ProductSets WHERE TenantId = @TenantId)
 		DELETE FROM ProductSetImage WHERE ProductSetId IN (SELECT ProductSetId FROM ProductSets WHERE TenantId = @TenantId)
 		DELETE FROM ProductSets WHERE TenantId = @TenantId
@@ -306,7 +304,6 @@ BEGIN
 		DELETE FROM ProductWorkflows WHERE ProductID IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
 		DELETE FROM ProductCustomFields WHERE ProductID IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
 		DELETE FROM ProductOffers WHERE ProductID IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
-		DELETE FROM ProductPrices WHERE ProductId IN (SELECT ProductId FROM Products WHERE TenantId = @TenantId)
 		DELETE FROM ProductSetItems WHERE ProductSetId IN (SELECT ProductSetId FROM ProductSets WHERE TenantId = @TenantId)
 		DELETE FROM ProductSetImage WHERE ProductSetId IN (SELECT ProductSetId FROM ProductSets WHERE TenantId = @TenantId)
 		DELETE FROM ProductSets WHERE TenantId = @TenantId
@@ -360,7 +357,6 @@ BEGIN
 		--DELETE FROM LicenseKeys WHERE TenantId = @TenantId
 		DELETE FROM TenantConfigurations WHERE TenantId = @TenantId
 		DELETE FROM TenantContracts WHERE TenantID = @TenantId
-		DELETE FROM InvoiceFormat WHERE InvoiceFormatId IN (SELECT InvoiceFormatId FROM TenantInvoiceFormatMapping WHERE TenantId = @TenantId)
 		DELETE FROM TenantInvoiceFormatMapping WHERE TenantId = @TenantId
 		DELETE FROM TenantIPDomainRequestLog WHERE TenantId = @TenantId
 		DELETE FROM TenantIPDomainWhitelist WHERE TenantId = @TenantId
