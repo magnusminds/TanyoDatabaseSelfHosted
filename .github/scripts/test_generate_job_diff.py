@@ -10,6 +10,7 @@ from generate_job_diff import (
     normalize_source,
     portable_job_sql,
     redact_credentials,
+    resolve_branch,
 )
 
 
@@ -69,6 +70,13 @@ class GenerateJobDiffTests(unittest.TestCase):
         )
 
         self.assertNotIn("db.example", result)
+
+    @patch("generate_job_diff.git")
+    def test_resolves_selected_remote_branch(self, git):
+        git.side_effect = ["", "abc123\n"]
+
+        self.assertEqual(resolve_branch("feature/example"), "abc123")
+        git.assert_any_call("rev-parse", "--verify", "refs/remotes/origin/feature/example^{commit}")
 
     def test_deleted_job_name_is_sql_escaped(self):
         result = delete_job_sql("O'Brien")

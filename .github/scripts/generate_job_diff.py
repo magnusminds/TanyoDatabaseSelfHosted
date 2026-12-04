@@ -168,15 +168,22 @@ def delete_job_sql(name: str) -> str:
     )
 
 
-def generate(base_ref: str, branch: str, output_path: Path) -> int:
+def resolve_branch(branch: str) -> str:
     try:
         git("check-ref-format", f"refs/heads/{branch}")
     except subprocess.CalledProcessError:
         raise ValueError(f"Invalid branch name: {branch}") from None
 
-    base = git("rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
     branch_ref = f"refs/remotes/origin/{branch}"
-    compare = git("rev-parse", "--verify", f"{branch_ref}^{{commit}}").strip()
+    try:
+        return git("rev-parse", "--verify", f"{branch_ref}^{{commit}}").strip()
+    except subprocess.CalledProcessError:
+        raise ValueError(f"Branch not found on origin: {branch}") from None
+
+
+def generate(from_branch: str, to_branch: str, output_path: Path) -> int:
+    base = resolve_branch(from_branch)
+    compare = resolve_branch(to_branch)
     sections = []
     for status, path in changed_sql_files(base, compare):
         if status == "D":
@@ -213,7 +220,7 @@ def generate(base_ref: str, branch: str, output_path: Path) -> int:
 
     header = (
         "-- Generated SQL source changes for TanyoAppDB and TanyoLogsDB.\n"
-        f"-- Compared origin/main directly with branch: {branch}.\n"
+        f"-- Compared origin/{from_branch} directly with origin/{to_branch}.\n"
         "-- SQL under project Security folders is excluded because those files are not built by the projects.\n"
         "-- SQL Agent job owner, server, notification operator, and execution identity settings are omitted.\n"
         "-- Credential values are redacted; credential-only changes are ignored.\n"
@@ -228,13 +235,13 @@ def generate(base_ref: str, branch: str, output_path: Path) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base", default="origin/main")
-    parser.add_argument("--compare-branch", required=True)
+    parser.add_argument("--from-branch", required=True)
+    parser.add_argument("--to-branch", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     try:
-        count = generate(args.base, args.compare_branch, args.output)
+        count = generate(args.from_branch, args.to_branch, args.output)
     except (subprocess.CalledProcessError, ValueError) as error:
         detail = error.stderr.strip() if isinstance(error, subprocess.CalledProcessError) else str(error)
         raise SystemExit(f"Could not generate SQL Agent job differences: {detail}") from error

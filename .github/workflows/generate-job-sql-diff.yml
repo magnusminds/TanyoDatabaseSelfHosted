@@ -3,10 +3,22 @@ name: Generate database SQL differences
 on:
   workflow_dispatch:
     inputs:
-      compare_branch:
-        description: Branch to compare with main
+      from_branch:
+        description: Source branch
         required: true
-        type: string
+        type: choice
+        options:
+          - main
+          - WoodPlanet/Tenent-1214
+        default: main
+      to_branch:
+        description: Branch to compare against
+        required: true
+        type: choice
+        options:
+          - main
+          - WoodPlanet/Tenent-1214
+        default: WoodPlanet/Tenent-1214
 
 permissions:
   contents: read
@@ -23,11 +35,12 @@ jobs:
 
       - name: Generate SQL file
         env:
-          COMPARE_BRANCH: ${{ inputs.compare_branch }}
+          FROM_BRANCH: ${{ inputs.from_branch }}
+          TO_BRANCH: ${{ inputs.to_branch }}
         run: >-
           python3 .github/scripts/generate_job_diff.py
-          --base origin/main
-          --compare-branch "$COMPARE_BRANCH"
+          --from-branch "$FROM_BRANCH"
+          --to-branch "$TO_BRANCH"
           --output database-differences.sql
 
       - name: Upload SQL file
