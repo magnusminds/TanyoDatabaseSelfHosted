@@ -17,8 +17,6 @@ GO
 GO
 :r .\SQLAgentJobs\SendClientStatistics.sql
 GO
-:r .\SQLAgentJobs\syspolicy_purge_history.sql
-GO
 :r .\SQLAgentJobs\Update_EndDate_at_EOD.sql
 GO
 :r .\SQLAgentJobs\Update_Payment_Due_Status.sql
